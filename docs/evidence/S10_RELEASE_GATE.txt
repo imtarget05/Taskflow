@@ -1,0 +1,49 @@
+S10 release gate evidence
+
+HEAD: 1e40d91df8aaf493c244c2230fa83bb76b9066c6
+Branch: s10/concurrent-kanban-ordering
+Scope: local/mock isolated PostgreSQL only
+
+Exact local commands/results:
+$ cd server && bun test src/modules/task/__tests__/task-order.test.ts
+2 pass, 0 fail
+
+$ npm run typecheck -w server
+exit 0
+
+Full PostgreSQL integration command used an isolated database on port 55432:
+$ DATABASE_URL=postgresql://taskflow:taskflow@127.0.0.1:55432/taskflow_test?schema=public npm exec -w server jest -- --runInBand --testPathPattern='tests.integration|[.]integration[.]test[.]ts$'
+Test Suites: 7 passed, 7 total
+Tests:       86 passed, 86 total
+Snapshots:   0 total
+Time:        51.788 s
+
+Full-stack HTTP smoke:
+client root: HTTP 200
+Vite /api/health: HTTP 200, database=up, llm=unconfigured
+synthetic project/task create: HTTP 201
+synthetic same-column reorder: HTTP 200, orderRevision=3
+final board: 2 tasks, moved task once and first
+
+Production dependency audit:
+$ npm audit --omit=dev --json
+exit 1
+prod=330, vulnerabilities=27
+moderate=11, high=14, critical=2
+Result: NOT a clean dependency gate; upgrades require separate review.
+
+CI:
+Topic branch had no workflow run before S10 local gate was added.
+Main CI status is not a topic-branch status. Existing main runs at
+e0f632d include failed scheduled E2E and Chaos runs.
+
+Clean-clone runbook:
+$ git clone --branch s10/concurrent-kanban-ordering --depth 1 https://github.com/imtarget05/Taskflow.git
+$ cd Taskflow
+$ git checkout 1e40d91df8aaf493c244c2230fa83bb76b9066c6
+$ npm ci
+$ npm run prisma:generate -w server
+$ docker run -d --name taskflow-s10-gate -e POSTGRES_USER=taskflow -e POSTGRES_PASSWORD=taskflow -e POSTGRES_DB=taskflow_test -p 55432:5432 pgvector/pgvector:pg16
+$ DATABASE_URL=postgresql://taskflow:taskflow@127.0.0.1:55432/taskflow_test?schema=public npm run prisma:deploy -w server
+$ DATABASE_URL=postgresql://taskflow:taskflow@127.0.0.1:55432/taskflow_test?schema=public npm exec -w server jest -- --runInBand --testPathPattern='tests.integration|[.]integration[.]test[.]ts$'
+$ npm run typecheck -w server

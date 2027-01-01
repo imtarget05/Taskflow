@@ -1,0 +1,21 @@
+name: S10 local correctness gate
+
+on:
+  push:
+    branches:
+      - "s10/**"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate -w server
+      - run: npm run test:unit -w server -- --runTestsByPath src/modules/task/__tests__/task-order.test.ts
+      - run: npm run typecheck -w server
