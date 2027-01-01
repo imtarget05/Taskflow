@@ -4,8 +4,8 @@
 - Implementation commit: `75018dd`
 - Branch: `s10/concurrent-kanban-ordering`
 - Scope: Taskflow only
-- Working state: code/tests committed; topic branch not yet verified remote
-- Raw evidence: Taskflow pure rank test 2 passed, 0 failed
-- Blocker: no `node_modules`; Jest/Prisma integration and client build not run
-- Next: restore dependencies only when authorized, run migration and targeted
-  integration suite, then review and push the topic branch.
+- Raw evidence: rank tests 2 passed; full isolated PostgreSQL integration
+  86 passed across 7 suites; server typecheck passed
+- Environment: lockfile install, isolated PostgreSQL on port 55432,
+  no live/shared application data
+- Next: commit/push the integration verification fix and verify remote HEAD.

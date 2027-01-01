@@ -28,8 +28,17 @@ Raw result:
 2 expect() calls
 ```
 
-Full Jest/Prisma integration tests were not runnable because this checkout
-has no `node_modules`; no install or heavy build was run.
+Full PostgreSQL integration, using an isolated test database:
+
+```text
+7 passed suites
+86 passed tests
+0 failed
+Time: 76.968 s
+```
+
+Server typecheck passed. Dependencies were installed from the committed
+lockfile; no live application database was used.
 
 ## Security boundaries
 

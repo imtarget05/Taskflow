@@ -253,10 +253,13 @@ with transactional compaction.
 
 Evidence at implementation commit `75018dd`:
 
-- `bun test server/src/modules/task/__tests__/task-order.test.ts`
-- 2 passed, 0 failed
-- Full Jest/Prisma integration validation remains blocked in this checkout
-  because `node_modules` is absent; no dependency installation was performed.
+- `bun test server/src/modules/task/__tests__/task-order.test.ts`: 2 passed
+- Full PostgreSQL integration, using an isolated test database on port 55432:
+  7 suites passed, 86 tests passed
+- Server typecheck: passed
+
+The integration database was disposable and separate from live or shared
+application data. The test suite was run against the committed lockfile.
 
 See `docs/CASE_STUDY.md`, `docs/INTERVIEW.md`, and `docs/HANDOFF.md`.
 
