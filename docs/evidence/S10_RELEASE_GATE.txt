@@ -33,9 +33,13 @@ moderate=11, high=14, critical=2
 Result: NOT a clean dependency gate; upgrades require separate review.
 
 CI:
-Topic branch had no workflow run before S10 local gate was added.
-Main CI status is not a topic-branch status. Existing main runs at
-e0f632d include failed scheduled E2E and Chaos runs.
+S10 local gate run 53173365547 at dba516f:
+status=completed, conclusion=success
+URL=https://github.com/imtarget05/Taskflow/actions/runs/53173365547
+Jobs: targeted rank unit test and server typecheck passed.
+Runner emitted only a Node.js 20 deprecation annotation.
+Existing main scheduled runs are not topic-branch evidence and include
+failed E2E and Chaos runs at e0f632d.
 
 Clean-clone runbook:
 $ git clone --branch s10/concurrent-kanban-ordering --depth 1 https://github.com/imtarget05/Taskflow.git
