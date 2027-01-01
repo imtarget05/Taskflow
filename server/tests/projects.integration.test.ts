@@ -35,6 +35,7 @@ describe('Projects API integration', () => {
 
   async function resetDb() {
     await prisma.refreshToken.deleteMany();
+    await prisma.taskMoveOperation.deleteMany();
     await prisma.activity.deleteMany();
     await prisma.comment.deleteMany();
     await prisma.taskAssignment.deleteMany();
@@ -333,20 +334,86 @@ describe('Projects API integration', () => {
       await createProject();
       const boards = await ownerAgent.get(`/api/projects/${projectId}`);
       const [c1, c2] = boards.body.data.project.columns as { id: string }[];
-      await taskInColumn(c1.id, 'Task A');
+      const taskA = await taskInColumn(c1.id, 'Task A');
       await taskInColumn(c1.id, 'Task B');
 
       const res = await authed(ownerAgent)
         .post(`/api/projects/${projectId}/columns/${c1.id}/move`)
-        .send({ sourceColumnId: c1.id, targetColumnId: c2.id, sourceIndex: 0, targetIndex: 0 });
+        .send({
+          taskId: taskA.id,
+          sourceColumnId: c1.id,
+          targetColumnId: c2.id,
+          sourceIndex: 0,
+          targetIndex: 0,
+          operationId: '11111111-1111-4111-8111-111111111111',
+          expectedRevision: 2,
+        });
       expect(res.status).toBe(200);
       expect(res.body.data.columnId).toBe(c2.id);
+      expect(res.body.orderRevision).toBe(3);
 
       const after = await ownerAgent.get(`/api/projects/${projectId}`);
       const source = after.body.data.project.columns.find(
         (c: { id: string }) => c.id === c1.id
       );
       expect(source.tasks).toHaveLength(1);
+    });
+
+    it('deduplicates a replay and rejects a stale concurrent move', async () => {
+      await createProject();
+      const board = await ownerAgent.get(`/api/projects/${projectId}`);
+      const [source, target] = board.body.data.project.columns as { id: string }[];
+      const first = await taskInColumn(source.id, 'First');
+      const second = await taskInColumn(source.id, 'Second');
+      const command = {
+        taskId: first.id,
+        sourceColumnId: source.id,
+        targetColumnId: target.id,
+        sourceIndex: 0,
+        targetIndex: 0,
+        operationId: '22222222-2222-4222-8222-222222222222',
+        expectedRevision: 2,
+      };
+
+      const applied = await authed(ownerAgent)
+        .post(`/api/projects/${projectId}/columns/${source.id}/move`)
+        .send(command);
+      const replay = await authed(ownerAgent)
+        .post(`/api/projects/${projectId}/columns/${source.id}/move`)
+        .send(command);
+      expect(applied.status).toBe(200);
+      expect(replay.status).toBe(200);
+      expect(replay.body.replay).toBe(true);
+      expect(replay.body.orderRevision).toBe(3);
+
+      const concurrent = await Promise.all(Array.from({ length: 20 }, (_, index) =>
+        authed(ownerAgent)
+          .post(`/api/projects/${projectId}/columns/${source.id}/move`)
+          .send({
+            ...command,
+            taskId: second.id,
+            targetIndex: 0,
+            operationId: `10000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+            expectedRevision: 3,
+          })
+      ));
+      expect(concurrent.filter((response) => response.status === 200)).toHaveLength(1);
+      expect(concurrent.filter((response) => response.status === 409)).toHaveLength(19);
+
+      const stale = await authed(ownerAgent)
+        .post(`/api/projects/${projectId}/columns/${source.id}/move`)
+        .send({ ...command, operationId: '33333333-3333-4333-8333-333333333333' });
+      expect(stale.status).toBe(409);
+
+      const after = await ownerAgent.get(`/api/projects/${projectId}`);
+      expect(after.body.data.project.taskOrderRevision).toBe(4);
+      const allTasks = after.body.data.project.columns.flatMap(
+        (column: { tasks: { id: string }[] }) => column.tasks
+      );
+      expect(allTasks).toHaveLength(2);
+      expect(new Set(allTasks.map((task: { id: string }) => task.id)).size).toBe(2);
+      expect(allTasks.filter((task: { id: string }) => task.id === first.id)).toHaveLength(1);
+      expect(allTasks.filter((task: { id: string }) => task.id === second.id)).toHaveLength(1);
     });
 
     it('reorders tasks inside the same column', async () => {
@@ -359,10 +426,13 @@ describe('Projects API integration', () => {
       const res = await authed(ownerAgent)
         .post(`/api/projects/${projectId}/columns/${c1.id}/move`)
         .send({
+          taskId: taskB.id,
           sourceColumnId: c1.id,
           targetColumnId: c1.id,
           sourceIndex: 1,
           targetIndex: 0,
+          operationId: '44444444-4444-4444-8444-444444444444',
+          expectedRevision: 2,
         });
       expect(res.status).toBe(200);
 
@@ -377,14 +447,18 @@ describe('Projects API integration', () => {
       await createProject();
       const boards = await ownerAgent.get(`/api/projects/${projectId}`);
       const [c1] = boards.body.data.project.columns as { id: string }[];
+      const task = await taskInColumn(c1.id, 'Task A');
 
       const res = await authed(ownerAgent)
         .post(`/api/projects/${projectId}/columns/${c1.id}/move`)
         .send({
+          taskId: task.id,
           sourceColumnId: c1.id,
           targetColumnId: 'foreign-column',
           sourceIndex: 0,
           targetIndex: 0,
+          operationId: '55555555-5555-4555-8555-555555555555',
+          expectedRevision: 1,
         });
       expect(res.status).toBe(400);
     });

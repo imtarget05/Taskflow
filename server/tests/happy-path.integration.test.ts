@@ -106,10 +106,13 @@ describe('Happy-path: user xài bình thường đều 200/201', () => {
     const taskId = task.body.data.id;
 
     const move = await authed().post(`/api/projects/${projectId}/columns/${columnId}/move`).send({
+      taskId,
       sourceColumnId: columnId,
       targetColumnId: columnId,
       sourceIndex: 0,
       targetIndex: 0,
+      operationId: '66666666-6666-4666-8666-666666666666',
+      expectedRevision: 1,
     });
     expect(move.status).toBe(200);
 

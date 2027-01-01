@@ -9,6 +9,7 @@ type TaskMove = {
   sourceColumnId: string;
   targetColumnId: string;
   targetIndex: number;
+  orderRevision: number;
 };
 
 export type RealtimeStatus = 'connecting' | 'online' | 'offline';
@@ -97,6 +98,12 @@ export function useRealtime(projectId: string | undefined): RealtimeStatus {
     };
 
     const handleTaskMoved = (move: TaskMove) => {
+      const current = queryClient.getQueryData<BoardData>(boardKey(projectId));
+      if (current && move.orderRevision <= current.project.taskOrderRevision) return;
+      if (current && move.orderRevision !== current.project.taskOrderRevision + 1) {
+        void queryClient.invalidateQueries({ queryKey: boardKey(projectId) });
+        return;
+      }
       queryClient.setQueryData<BoardData>(boardKey(projectId), (current) =>
         patchBoard(current, (board) => {
           const moved = board.project.columns.flatMap((column) => column.tasks).find((task) => task.id === move.taskId);
@@ -105,6 +112,7 @@ export function useRealtime(projectId: string | undefined): RealtimeStatus {
             ...board,
             project: {
               ...board.project,
+              taskOrderRevision: move.orderRevision,
               columns: board.project.columns.map((column) => {
                 const withoutTask = column.tasks.filter((task) => task.id !== move.taskId);
                 if (column.id !== move.targetColumnId) return { ...column, tasks: withoutTask };

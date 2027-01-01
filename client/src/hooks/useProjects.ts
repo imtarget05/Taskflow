@@ -171,8 +171,13 @@ export function useMoveTask(projectId: string) {
       targetColumnId: string;
       sourceIndex: number;
       targetIndex: number;
+      operationId: string;
+      expectedRevision: number;
     }) => {
-      const res = await api.post<{ data: Task }>(`/projects/${projectId}/columns/${data.sourceColumnId}/move`, data);
+      const res = await api.post<{ data: Task; orderRevision: number }>(
+        `/projects/${projectId}/columns/${data.sourceColumnId}/move`,
+        data
+      );
       return res.data.data;
     },
     onMutate: async (variables) => {

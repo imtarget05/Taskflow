@@ -72,6 +72,8 @@ export default function KanbanBoard({ board, projectId, filters, onTaskClick }: 
           targetColumnId: targetColumn.id,
           sourceIndex: fromColumn.tasks.findIndex((t) => t.id === activeId),
           targetIndex: targetColumn.tasks.length,
+          operationId: crypto.randomUUID(),
+          expectedRevision: board.project.taskOrderRevision,
         });
       }
       return;
@@ -93,6 +95,8 @@ export default function KanbanBoard({ board, projectId, filters, onTaskClick }: 
         targetColumnId: toColumn.id,
         sourceIndex: fromIndex,
         targetIndex: updated.findIndex((t) => t.id === activeId),
+        operationId: crypto.randomUUID(),
+        expectedRevision: board.project.taskOrderRevision,
       });
     } else {
       void moveTask.mutate({
@@ -101,6 +105,8 @@ export default function KanbanBoard({ board, projectId, filters, onTaskClick }: 
         targetColumnId: toColumn.id,
         sourceIndex: fromIndex,
         targetIndex: toIndex,
+        operationId: crypto.randomUUID(),
+        expectedRevision: board.project.taskOrderRevision,
       });
     }
   }

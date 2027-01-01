@@ -239,30 +239,47 @@ model RefreshToken {
 }
 
 model Project {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  color       String?
-  ownerId     String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                String   @id @default(cuid())
+  name              String
+  description       String?
+  color             String?
+  ownerId           String
+  taskOrderRevision Int @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  owner            User                 @relation("OwnerProjects", fields: [ownerId], references: [id], onDelete: Cascade)
-  members          ProjectMember[]
-  columns          Column[]
-  tasks            Task[]
-  activities       Activity[]
-  chatGroup        ChatGroup?
-  ticketAnalyses   TicketAnalysis[]
-  orders           Order[]
-  inventoryItems   InventoryItem[]
-  scOrderAnalyses  SCOrderAnalysis[]
-  agenticDecisions AgenticDecision[]
-  recommendations  TaskRecommendation[]
-  ragChunks        RagChunk[]
-  usageLogs        AIUsage[]
+  owner              User                 @relation("OwnerProjects", fields: [ownerId], references: [id], onDelete: Cascade)
+  members            ProjectMember[]
+  columns            Column[]
+  tasks              Task[]
+  activities         Activity[]
+  chatGroup          ChatGroup?
+  ticketAnalyses     TicketAnalysis[]
+  orders             Order[]
+  inventoryItems     InventoryItem[]
+  scOrderAnalyses    SCOrderAnalysis[]
+  agenticDecisions   AgenticDecision[]
+  recommendations    TaskRecommendation[]
+  ragChunks          RagChunk[]
+  usageLogs          AIUsage[]
+  taskMoveOperations TaskMoveOperation[]
 
   @@map("projects")
+}
+
+model TaskMoveOperation {
+  projectId   String
+  operationId String
+  taskId      String
+  requestHash String
+  revision    Int
+  createdAt   DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, operationId])
+  @@index([projectId, revision])
+  @@map("task_move_operations")
 }
 
 model ProjectMember {

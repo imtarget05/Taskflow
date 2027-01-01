@@ -107,7 +107,7 @@ export async function getProject(projectId: string, userId: string) {
         orderBy: { position: 'asc' },
         include: {
           tasks: {
-            orderBy: { position: 'asc' },
+            orderBy: [{ position: 'asc' }, { id: 'asc' }],
             include: { assignments: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } },
           },
         },

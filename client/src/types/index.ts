@@ -14,6 +14,7 @@ export interface Project {
   description?: string | null;
   color?: string | null;
   ownerId: string;
+  taskOrderRevision: number;
   createdAt: string;
   updatedAt: string;
 }

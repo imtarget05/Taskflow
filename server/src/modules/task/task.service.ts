@@ -5,6 +5,7 @@ import { emitToProject, SOCKET_EVENTS } from '../../lib/socket';
 import { AppError } from '../../utils/errors';
 import { escapeHtml } from '../../utils/sanitize';
 import { createActivity } from '../activity/activity.service';
+import { advanceProjectTaskOrder, lockProjectTaskOrder, TASK_ORDER_GAP } from './task-order';
 
 export interface CreateTaskData {
   projectId: string;
@@ -41,30 +42,33 @@ export async function createTask(actorId: string, data: CreateTaskData) {
     title: data.title,
   });
 
-  const maxPos = await prisma.task.aggregate({
-    where: { columnId: data.columnId },
-    _max: { position: true },
-  });
-  const nextPos = (maxPos._max.position ?? -1) + 1;
-
-  const task = await prisma.task.create({
-    data: {
-      projectId: data.projectId,
-      columnId: data.columnId,
-      title: escapeHtml(data.title.trim()),
-      description: data.description ? escapeHtml(data.description) : data.description,
-      dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
-      priority: data.priority ?? TaskPriority.MEDIUM,
-      position: nextPos,
-      createdById: actorId,
-      assignments: data.assigneeIds?.length
-        ? { create: data.assigneeIds.map((userId) => ({ userId })) }
-        : undefined,
-    },
-    include: {
-      assignments: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
-      comments: true,
-    },
+  const task = await prisma.$transaction(async (tx) => {
+    await lockProjectTaskOrder(tx, data.projectId);
+    const maxPos = await tx.task.aggregate({
+      where: { columnId: data.columnId },
+      _max: { position: true },
+    });
+    const created = await tx.task.create({
+      data: {
+        projectId: data.projectId,
+        columnId: data.columnId,
+        title: escapeHtml(data.title.trim()),
+        description: data.description ? escapeHtml(data.description) : data.description,
+        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
+        priority: data.priority ?? TaskPriority.MEDIUM,
+        position: (maxPos._max.position ?? 0) + TASK_ORDER_GAP,
+        createdById: actorId,
+        assignments: data.assigneeIds?.length
+          ? { create: data.assigneeIds.map((userId) => ({ userId })) }
+          : undefined,
+      },
+      include: {
+        assignments: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
+        comments: true,
+      },
+    });
+    await advanceProjectTaskOrder(tx, data.projectId);
+    return created;
   });
 
   // Link the activity record to the created task.
@@ -99,24 +103,40 @@ export async function updateTask(
     updates.assignments = { deleteMany: {}, create: data.assigneeIds.map((userId) => ({ userId })) };
   }
 
-  if (data.columnId && data.columnId !== existing.columnId) {
-    const column = await prisma.column.findUnique({ where: { id: data.columnId } });
-    if (!column || column.projectId !== projectId) throw new AppError('Column does not belong to project', 400);
-    const maxPos = await prisma.task.aggregate({
-      where: { columnId: data.columnId },
-      _max: { position: true },
+  const destinationColumnId = data.columnId;
+  const changesColumn = destinationColumnId !== undefined && destinationColumnId !== existing.columnId;
+  const task = changesColumn
+    ? await prisma.$transaction(async (tx) => {
+      await lockProjectTaskOrder(tx, projectId);
+      const current = await tx.task.findUnique({ where: { id: taskId } });
+      if (!current || current.projectId !== projectId) throw new AppError('Task not found', 404);
+      const column = await tx.column.findUnique({ where: { id: destinationColumnId } });
+      if (!column || column.projectId !== projectId) throw new AppError('Column does not belong to project', 400);
+      const maxPos = await tx.task.aggregate({
+        where: { columnId: destinationColumnId },
+        _max: { position: true },
+      });
+      const updated = await tx.task.update({
+        where: { id: taskId },
+        data: {
+          ...updates,
+          position: (maxPos._max.position ?? -1) + 1,
+          column: { connect: { id: destinationColumnId } },
+        },
+        include: {
+          assignments: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
+        },
+      });
+      await advanceProjectTaskOrder(tx, projectId);
+      return updated;
+    })
+    : await prisma.task.update({
+      where: { id: taskId },
+      data: updates,
+      include: {
+        assignments: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
+      },
     });
-    updates.position = (maxPos._max.position ?? -1) + 1;
-    updates.column = { connect: { id: data.columnId } };
-  }
-
-  const task = await prisma.task.update({
-    where: { id: taskId },
-    data: updates,
-    include: {
-      assignments: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
-    },
-  });
 
   await createActivity(projectId, actorId, taskId, 'TASK_UPDATED', { title: task.title });
 
@@ -133,7 +153,11 @@ export async function deleteTask(actorId: string, projectId: string, taskId: str
 
   // Log the deletion while the task still exists (activity taskId is FK-linked).
   await createActivity(projectId, actorId, taskId, 'TASK_DELETED', { title: task.title });
-  await prisma.task.delete({ where: { id: taskId } });
+  await prisma.$transaction(async (tx) => {
+    await lockProjectTaskOrder(tx, projectId);
+    await tx.task.delete({ where: { id: taskId } });
+    await advanceProjectTaskOrder(tx, projectId);
+  });
 
   emitToProject(projectId, SOCKET_EVENTS.TASK_DELETED, { id: taskId });
   void import('../rag/rag.queue').then((m) => m.enqueueTaskDelete(taskId)).catch(() => {});
@@ -174,7 +198,7 @@ export async function listTasks(projectId: string) {
     include: {
       assignments: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
     },
-    orderBy: { position: 'asc' },
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
   });
 }
 
