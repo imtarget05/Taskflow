@@ -244,6 +244,22 @@ Evaluation runs persist to `EvaluationRun` for historical A/B comparison. Prompt
 
 ## Testing & Evaluation
 
+### S10: revision-safe Kanban ordering
+
+The scoped implementation on branch `s10/concurrent-kanban-ordering` adds:
+an optimistic board revision, operation-id replay protection, transactional
+project-row locking, deterministic task-id tie-breaking, and gap-based ranks
+with transactional compaction.
+
+Evidence at implementation commit `75018dd`:
+
+- `bun test server/src/modules/task/__tests__/task-order.test.ts`
+- 2 passed, 0 failed
+- Full Jest/Prisma integration validation remains blocked in this checkout
+  because `node_modules` is absent; no dependency installation was performed.
+
+See `docs/CASE_STUDY.md`, `docs/INTERVIEW.md`, and `docs/HANDOFF.md`.
+
 | Category | Count | Framework | Notes |
 |----------|-------|-----------|-------|
 | **Server unit tests** | 705 | Jest + ts-jest | 70 suites, no database needed |
