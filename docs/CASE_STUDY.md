@@ -40,6 +40,14 @@ Time: 76.968 s
 Server typecheck passed. Dependencies were installed from the committed
 lockfile; no live application database was used.
 
+Local full-stack smoke at `6081cc4`:
+
+- Vite client root: HTTP 200
+- Vite `/api/health`: HTTP 200, database `up`, LLM `unconfigured`
+- Synthetic registration/project/task creation: HTTP 201
+- Synthetic same-column reorder: HTTP 200, `orderRevision=3`
+- Final board contained both tasks once, with the moved task first
+
 ## Security boundaries
 
 The endpoint keeps the existing member-role check. Project and column

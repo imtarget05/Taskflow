@@ -257,6 +257,8 @@ Evidence at implementation commit `75018dd`:
 - Full PostgreSQL integration, using an isolated test database on port 55432:
   7 suites passed, 86 tests passed
 - Server typecheck: passed
+- Local full-stack HTTP smoke at `6081cc4`: client root 200, Vite `/api/health`
+  200, synthetic project/task create 201, move/reorder 200 and revision 3
 
 The integration database was disposable and separate from live or shared
 application data. The test suite was run against the committed lockfile.
