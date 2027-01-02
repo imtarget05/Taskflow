@@ -579,6 +579,15 @@ flowchart LR
 
 This project is licensed under the MIT License. See the [package.json](server/package.json) for details. Note: a standalone LICENSE file is not included in the repository.
 
+## S10 final acceptance
+
+Local evidence HEAD: `68152929d54fc84e424173a17bc4ff79fc20a9ba`.
+Isolated offline materialization resolved `cross-spawn@7.1.2` and
+`proxy-addr@2.0.8`; rank tests 2/2 and server typecheck passed. The historical
+isolated PostgreSQL 86/86 run and authoritative audit are not current clean-
+HEAD proof. Release remains blocked on S8/privacy/license/secret and
+authoritative dependency gates.
+
 ---
 
 <div align="center">
